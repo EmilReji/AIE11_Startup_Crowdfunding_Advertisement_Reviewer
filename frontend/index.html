@@ -45,7 +45,7 @@
   .disclaimer { font-size:14px; color:var(--muted); margin-bottom:22px }
   #status { margin-top:12px; font-size:14px; color:var(--blue) }
   #status:empty { display:none }
-  #status.error { color:#98381d }
+  #status.error, #status .error { color:#98381d }
   #examples { margin-top:34px }
   h2 { font-size:15px; font-weight:620 }
   #examples h2 { margin-bottom:10px }
@@ -127,10 +127,10 @@
   </form>
   <div class="privacy" id="privacy">
     <p><strong>If privacy is a concern, use a fictional example or remove sensitive details.</strong> OpenAI receives your text and recent reviews. For live searches, Tavily receives only a preset topic related to your request.</p>
-    <p id="tracing">LangSmith may record review activity. Full tracing can include your text, recent reviews, search results and answers. Clearing the conversation does not delete saved traces.</p>
+    <p id="tracing"><!-- tracing-notice --></p>
     <p>Tabs can share history even if a new tab looks empty. <strong>New conversation</strong> clears it across tabs. History expires after 30 minutes of inactivity or a server restart.</p>
   </div>
-  <p id="status" role="status"></p>
+  <p id="status" role="status"><!-- service-status --></p>
   <div id="out"></div>
   <section id="examples">
     <h2>Choose an example to edit</h2>
@@ -368,38 +368,9 @@
       library.textContent = 'The source library is unavailable. Please try again later.';
     }
   };
-  async function checkService() {
-    if (location.protocol === 'file:') {
-      statusMessage('This file cannot connect to the reviewer. Open the deployed site or start the app and visit http://127.0.0.1:8000.', true);
-      return;
-    }
-    try {
-      const response = await fetch('/health', {cache:'no-store'});
-      if (!response.ok) throw new Error();
-      const health = await response.json();
-      const tracing = document.querySelector('#tracing');
-      if (health.trace_mode === 'full') {
-        tracing.replaceChildren(element('strong', 'Full LangSmith tracing is on. '),
-          'LangSmith receives your text, recent reviews, search results and answers. Clearing the conversation does not delete saved traces.');
-      } else if (health.trace_mode === 'sanitized') {
-        tracing.replaceChildren(element('strong', 'LangSmith records a sanitized summary of each review. '),
-          'It includes details like which sources the app found and how long the review took. Your text and the app’s answers are left out.');
-      } else if (health.trace_mode === 'off') {
-        tracing.textContent = 'LangSmith isn’t recording reviews right now.';
-      }
-      if (go.disabled || statusLine.textContent) return;
-      if (!health.agent_ready) {
-        statusMessage('The review service is temporarily unavailable. Please try again later.', true);
-      } else if (!health.reviews_enabled) {
-        statusMessage('Reviews are paused.');
-      }
-    } catch {
-      if (!go.disabled && !statusLine.textContent) {
-        statusMessage('Could not reach the review service. Check your connection and reload the page.', true);
-      }
-    }
+  if (location.protocol === 'file:') {
+    statusMessage('This file cannot connect to the reviewer. Open the deployed site or start the app and visit http://127.0.0.1:8000.', true);
   }
-  checkService();
 </script>
 </body>
 </html>

@@ -98,6 +98,25 @@ def test_page_and_question(web):
     assert stale.status_code == 409
 
 
+@pytest.mark.parametrize(
+    ("mode", "notice"),
+    [
+        ("full", "Full LangSmith tracing is on."),
+        ("sanitized", "LangSmith records a sanitized summary"),
+        ("off", "LangSmith isn’t recording reviews"),
+    ],
+)
+def test_startup_status_on_refresh(web, monkeypatch, mode, notice):
+    monkeypatch.setattr(api, "trace_mode", lambda: mode)
+    for _ in range(2):
+        page = web.get("/")
+        assert page.headers["cache-control"] == "no-store"
+        assert notice in page.text
+        assert '<p id="status" role="status"></p>' in page.text
+        assert "fetch('/health'" not in page.text
+        assert "Could not reach the review service" not in page.text
+
+
 def test_validation_and_sanitized_error(web, monkeypatch):
     for body in (
         {"question": "  "},
@@ -116,7 +135,12 @@ def test_validation_and_sanitized_error(web, monkeypatch):
 def test_page_without_credentials(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with TestClient(api.app) as client:
-        assert client.get("/").status_code == 200
+        page = client.get("/")
+        assert page.status_code == 200
+        assert (
+            "The review service is temporarily unavailable."
+            in page.text.split("<script>")[0]
+        )
         assert not client.get("/health").json()["agent_ready"]
         assert client.post("/ask", json={"question": "test"}).status_code == 503
 
@@ -148,6 +172,7 @@ def test_paused_and_limited_requests_do_not_call_agent(web, monkeypatch):
     limits.enabled = False
     assert web.get("/ready").status_code == 200
     assert not web.get("/health").json()["reviews_enabled"]
+    assert "Reviews are paused." in web.get("/").text.split("<script>")[0]
     assert web.post("/ask", json={"question": "test"}).status_code == 503
     limits.enabled = limits.active = True
     assert web.post("/ask", json={"question": "test", "k": 4}).status_code == 422

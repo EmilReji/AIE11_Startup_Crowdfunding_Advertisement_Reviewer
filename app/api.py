@@ -7,7 +7,7 @@ import os
 from contextlib import ExitStack, asynccontextmanager, suppress
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import config
@@ -67,7 +67,32 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.trusted_hosts())
 
 @app.get("/", include_in_schema=False)
 def frontend():
-    return FileResponse(config.ROOT / "frontend/index.html")
+    # Deliver the same state as /health without a second request on page load.
+    notice = {
+        "full": (
+            "<strong>Full LangSmith tracing is on.</strong> LangSmith receives your "
+            "text, recent reviews, search results and answers. Clearing the "
+            "conversation does not delete saved traces."
+        ),
+        "sanitized": (
+            "<strong>LangSmith records a sanitized summary of each review.</strong> "
+            "It includes details like which sources the app found and how long "
+            "the review took. Your text and the app’s answers are left out."
+        ),
+        "off": "LangSmith isn’t recording reviews right now.",
+    }[trace_mode()]
+    status = ""
+    if app.state.agent is None:
+        status = (
+            '<span class="error">The review service is temporarily unavailable. '
+            "Please try again later.</span>"
+        )
+    elif not app.state.limits.enabled:
+        status = "Reviews are paused."
+    page = (config.ROOT / "frontend/index.html").read_text(encoding="utf-8")
+    page = page.replace("<!-- tracing-notice -->", notice)
+    page = page.replace("<!-- service-status -->", status)
+    return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/health")
@@ -150,7 +175,9 @@ def ask(request: AskRequest, http: Request, response: Response) -> AskResponse:
             return result
     except (HTTPException, SessionBusy):
         raise
-    except Exception as exc:  # noqa: BLE001 - avoid sending provider errors to the browser
+    except (
+        Exception
+    ) as exc:  # noqa: BLE001 - avoid sending provider errors to the browser
         logger.warning("Question failed (%s)", type(exc).__name__)
         raise HTTPException(
             502, "Could not answer. Check OpenAI access and Qdrant connectivity."
