@@ -103,3 +103,7 @@ temp/
 # Local application state
 .langgraph_api/
 /data/qdrant_storage/
+
+# Private evaluation captures, labels, and provider state
+/evals/runs/
+/.deepeval/

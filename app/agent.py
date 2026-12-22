@@ -63,10 +63,12 @@ def open_agent(status: CorpusStatus | None = None):
         )
 
 
-def answer_question(request: AskRequest, graph, thread_id=None) -> AskResponse:
+def answer_question(
+    request: AskRequest, graph, thread_id=None, *, usage: Usage | None = None
+) -> AskResponse:
     turn = Turn(request)
     tokens = UsageMetadataCallbackHandler()
-    usage = Usage()
+    usage = usage if usage is not None else Usage()
     thread_id = thread_id or str(uuid4())
     with trace_review(turn, usage, thread_id):
         try:

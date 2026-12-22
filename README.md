@@ -42,6 +42,10 @@ LANGSMITH_TRACING=true LANGSMITH_TRACE_MODE=full LANGSMITH_FULL_PROJECT=reg-cf-e
 
 Set `LANGSMITH_TRACING=false` to turn tracing off. Unrecognized mode values fall back to `sanitized` when tracing is enabled.
 
+## Evaluations
+
+Follow the [DeepEval runbook](evals/README.md) for dataset review, private trace capture, human labels, G-Eval and version comparisons. Live stages require explicit opt-in and can incur charges.
+
 ## Local checks
 
 ```sh
