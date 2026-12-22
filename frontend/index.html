@@ -27,7 +27,7 @@
   main { max-width:800px; margin:0 auto; padding:0 24px 38px }
   .intro { text-align:center; margin:clamp(30px,6vh,70px) 0 28px }
   .court { width:252px; height:auto; color:#315b98; stroke-width:1.35 }
-  h1 { margin:7px 0 9px; font:normal clamp(33px,5vw,49px)/1.12 Georgia,serif; letter-spacing:-.043em }
+  h1 { text-wrap:balance; margin:7px 0 9px; font:normal clamp(33px,5vw,49px)/1.12 Georgia,serif; letter-spacing:-.043em }
   .intro p,small,footer { color:var(--muted) }
   form { padding:20px; border:1px solid #bdcce2; border-radius:18px; background:white;
          box-shadow:0 8px 26px #203e7610,0 2px 5px #203e7607 }
@@ -39,7 +39,9 @@
   #go:hover { background:#16499e }
   button:disabled { opacity:.58; cursor:wait }
   #reset { font-size:14px; color:var(--blue); font-weight:600; padding:8px 0 }
-  .privacy { font-size:13px; color:var(--muted); margin:12px 4px }
+  .privacy { font-size:14px; color:var(--muted); margin:12px 4px }
+  .privacy p + p { margin-top:6px }
+  .privacy strong { color:var(--ink) }
   .disclaimer { font-size:14px; color:var(--muted); margin-bottom:22px }
   #status { margin-top:12px; font-size:14px; color:var(--blue) }
   #status:empty { display:none }
@@ -113,26 +115,30 @@
       </g>
     </svg>
     <h1>Review a crowdfunding ad</h1>
-    <p>Check a U.S. Regulation Crowdfunding draft or ask a follow-up about your offering.</p>
+    <p>Ask about U.S. Regulation Crowdfunding rules or get feedback on your draft.</p>
   </div>
   <form id="ask">
-    <textarea id="q" autocomplete="off" spellcheck="false" aria-label="Your ad or question" aria-describedby="privacy" rows="3" maxlength="4000" required placeholder="Paste a redacted draft. Where will it appear? Have you filed Form C?"></textarea>
+    <textarea id="q" autocomplete="off" spellcheck="false" aria-label="Your ad or question" aria-describedby="privacy" rows="3" maxlength="4000" required placeholder="Paste your draft or ask a question. Where will the ad appear? Have you filed Form C?"></textarea>
     <div class="actions row">
       <button type="button" id="reset">New conversation</button>
-      <small>Ctrl / ⌘ + Enter to submit</small>
+      <small>Ctrl+Enter or ⌘+Enter to send</small>
       <button id="go" class="row">Send <svg aria-hidden="true"><use href="#arrow"/></svg></button>
     </div>
   </form>
-  <p class="privacy" id="privacy">Use synthetic or redacted text only. OpenAI processes your input. Live searches use public topics. Tabs share a session. It ends when you reset it, after 30 minutes of inactivity, or when the server restarts.</p>
+  <div class="privacy" id="privacy">
+    <p><strong>If privacy is a concern, use a fictional example or remove sensitive details.</strong> OpenAI receives your text and recent reviews. For live searches, Tavily receives only a preset topic related to your request.</p>
+    <p id="tracing">LangSmith may record review activity. Full tracing can include your text, recent reviews, search results and answers. Clearing the conversation does not delete saved traces.</p>
+    <p>Tabs can share history even if a new tab looks empty. <strong>New conversation</strong> clears it across tabs. History expires after 30 minutes of inactivity or a server restart.</p>
+  </div>
   <p id="status" role="status"></p>
   <div id="out"></div>
   <section id="examples">
-    <h2>Try an example</h2>
+    <h2>Choose an example to edit</h2>
     <button class="example row"><svg aria-hidden="true"><use href="#ad"/></svg>What can I include in a social media ad for my offering?<svg aria-hidden="true"><use href="#insert"/></svg></button>
     <button class="example row"><svg aria-hidden="true"><use href="#chart"/></svg>Can I use video for my offering notice? Check SEC guidance.<svg aria-hidden="true"><use href="#insert"/></svg></button>
     <button class="example row"><svg aria-hidden="true"><use href="#file"/></svg>Review this draft before filing Form C. “Interested in investing? Join our list.”<svg aria-hidden="true"><use href="#insert"/></svg></button>
   </section>
-  <footer>For research only. Verify the current rules before relying on an answer.</footer>
+  <footer>For information only. Verify the current rules with qualified counsel before publishing.</footer>
 </main>
 <dialog aria-labelledby="library-title">
   <div class="row"><h2 id="library-title">Source library</h2><button aria-label="Close library">×</button></div>
@@ -203,12 +209,12 @@
     } else {
       article.append(renderAnswer(data.answer));
     }
-    if (data.sources.length) article.append(element('h3', 'Retrieved paragraphs'));
+    if (data.sources.length) article.append(element('h3', 'Related passages from the source library'));
     for (const source of data.sources) {
       const box = element('div', '', 'source');
       box.append(sourceLink(source.citation + ' · ' + source.heading, source.url),
                  element('p', source.preview),
-                 element('small', 'Similarity ' + source.score.toFixed(3)));
+                 element('small', 'Search similarity score · ' + source.score.toFixed(3)));
       article.append(box);
     }
     if (data.web_sources.length) article.append(element('h3', 'Web excerpts · Check authorship and date'));
@@ -219,11 +225,15 @@
     }
     const trace = element('details');
     const list = element('ol');
-    for (const step of data.trace) list.append(element('li', step.node + ' — ' + step.detail));
-    trace.append(element('summary', 'Agent trace (' + data.trace.length + ' steps)'), list);
+    const labels = {
+      memory: 'Conversation history', orchestrator: 'Request handling', expert: 'Research',
+      search_regulations: 'Source library', search_regulatory_guidance: 'Live search', clarifier: 'Explanation'
+    };
+    for (const step of data.trace) list.append(element('li', (labels[step.node] || step.node) + ' — ' + step.detail));
+    trace.append(element('summary', 'Review activity (' + data.trace.length + ' steps)'), list);
     const usage = data.usage;
     trace.append(element('small', (usage.latency_ms / 1000).toFixed(1) + ' s · ' +
-      usage.local_searches + ' local searches · ' + usage.web_searches + ' web searches · ' +
+      'Library searches: ' + usage.local_searches + ' · Web searches: ' + usage.web_searches + ' · ' +
       (usage.input_tokens + usage.output_tokens) + ' chat tokens'));
     article.append(trace);
     document.querySelector('#out').prepend(article);
@@ -303,12 +313,12 @@
     if (go.disabled) return;
     const question = input.value.trim();
     if (!question) {
-      statusMessage('Enter a question first.', true);
+      statusMessage('Enter an ad or a question first.', true);
       input.focus();
       return;
     }
     reset.disabled = go.disabled = input.readOnly = true;
-    statusMessage('Reviewing your request and checking relevant sources…');
+    statusMessage('Reviewing your request…');
     try {
       const response = await fetch('/ask', {
         method:'POST', headers:{
@@ -323,7 +333,13 @@
         return;
       }
       if (!response.ok) {
-        statusMessage(typeof data.detail === 'string' ? data.detail : 'Check your question and try again.', true);
+        if (response.status === 503 && data.detail === 'Reviews are paused.') {
+          statusMessage(data.detail, true);
+        } else if (response.status >= 500) {
+          statusMessage('The review service is temporarily unavailable. Please try again later.', true);
+        } else {
+          statusMessage(typeof data.detail === 'string' ? data.detail : 'Check your question and try again.', true);
+        }
         return;
       }
       statusMessage('');
@@ -332,7 +348,7 @@
       showExchange(question, data);
       input.value = '';
     } catch {
-      statusMessage('Could not load the answer. Check that the app is running and try again.', true);
+      statusMessage('Could not load your answer. Check your connection and try again.', true);
     } finally {
       reset.disabled = go.disabled = input.readOnly = false;
     }
@@ -341,7 +357,7 @@
   dialog.querySelector('button').onclick = () => dialog.close();
   document.querySelector('#browse').onclick = async () => {
     const library = document.querySelector('#library');
-    library.textContent = 'Loading local sections…';
+    library.textContent = 'Loading the source library…';
     dialog.showModal();
     try {
       const response = await fetch('/sections');
@@ -349,12 +365,41 @@
       const sections = await response.json();
       library.replaceChildren(...sections.map(s => sourceLink(s.citation + ' · ' + s.heading, s.source_url)));
     } catch {
-      library.textContent = 'Could not load the library. Check the server and local sections file.';
+      library.textContent = 'The source library is unavailable. Please try again later.';
     }
   };
-  fetch('/health').then(r => r.json()).then(health => {
-    if (!health.agent_ready && !go.disabled) statusMessage(health.detail, true);
-  }).catch(() => statusMessage('Open this page through the running Python app.', true));
+  async function checkService() {
+    if (location.protocol === 'file:') {
+      statusMessage('This file cannot connect to the reviewer. Open the deployed site or start the app and visit http://127.0.0.1:8000.', true);
+      return;
+    }
+    try {
+      const response = await fetch('/health', {cache:'no-store'});
+      if (!response.ok) throw new Error();
+      const health = await response.json();
+      const tracing = document.querySelector('#tracing');
+      if (health.trace_mode === 'full') {
+        tracing.replaceChildren(element('strong', 'Full LangSmith tracing is on. '),
+          'LangSmith receives your text, recent reviews, search results and answers. Clearing the conversation does not delete saved traces.');
+      } else if (health.trace_mode === 'sanitized') {
+        tracing.replaceChildren(element('strong', 'LangSmith records a sanitized summary of each review. '),
+          'It includes details like which sources the app found and how long the review took. Your text and the app’s answers are left out.');
+      } else if (health.trace_mode === 'off') {
+        tracing.textContent = 'LangSmith isn’t recording reviews right now.';
+      }
+      if (go.disabled || statusLine.textContent) return;
+      if (!health.agent_ready) {
+        statusMessage('The review service is temporarily unavailable. Please try again later.', true);
+      } else if (!health.reviews_enabled) {
+        statusMessage('Reviews are paused.');
+      }
+    } catch {
+      if (!go.disabled && !statusLine.textContent) {
+        statusMessage('Could not reach the review service. Check your connection and reload the page.', true);
+      }
+    }
+  }
+  checkService();
 </script>
 </body>
 </html>
