@@ -1,0 +1,25 @@
+[project]
+name = "regulation-crowdfunding-rag"
+version = "0.1.0"
+description = "Retrieval-augmented generation for US Regulation Crowdfunding"
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "langsmith>=0.4",
+    "langchain-core>=1.9.5",
+    "langchain-openai>=1.8.11",
+    "langgraph>=1.2.21,<2",
+    "pydantic>=2.7",
+    "python-dotenv>=1.2.4",
+    "qdrant-client>=1.16",
+    "tiktoken>=0.14.0",
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

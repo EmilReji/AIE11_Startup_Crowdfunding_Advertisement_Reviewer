@@ -1,0 +1,13 @@
+[usc]
+title = 15
+sections = ["77d", "77d-1"]
+
+[cfr]
+title = 17
+
+# Choose either include_all = true or a list of sections for each part.
+[cfr.parts.227]
+include_all = true
+
+[cfr.parts.230]
+sections = ["230.241"]

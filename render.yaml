@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: reg-cf-reviewer
+    runtime: python
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: uv sync --locked --no-dev
+    startCommand: .venv/bin/python -m app
+    healthCheckPath: /ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.6"
+      - key: UV_VERSION
+        value: "0.11.24"
+      - key: REVIEWS_ENABLED
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: QDRANT_COLLECTION
+        value: regcf_baseline_v1
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: LANGSMITH_TRACING
+        value: "true"
+      - key: LANGSMITH_API_KEY
+        sync: false
+      - key: LANGSMITH_PROJECT
+        value: reg-cf-demo

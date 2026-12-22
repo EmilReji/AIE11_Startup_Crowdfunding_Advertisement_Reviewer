@@ -1,0 +1,105 @@
+# =============================================================================
+# Secrets / environment
+# =============================================================================
+.env*
+# Keep the committed templates tracked
+!.env.example
+!.env*.example
+
+# Keys / secrets
+*.pem
+*.key
+*.secret
+secrets/
+.pypirc
+.envrc
+
+# =============================================================================
+# OS
+# =============================================================================
+.DS_Store
+.DS_Store?
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# =============================================================================
+# Editors / IDEs
+# =============================================================================
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+# Allow shared VS Code settings
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# =============================================================================
+# Python
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Build / packaging artifacts
+build/
+dist/
+wheels/
+*.egg
+*.egg-info/
+.eggs/
+*.whl
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.hypothesis/
+.cache/
+
+# Coverage / test output
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+
+# pip
+pip-log.txt
+pip-delete-this-directory.txt
+.uv/
+
+# Logs and temporary files
+logs/
+*.log
+*.log.*
+*.tmp
+*.temp
+temp/
+
+# Local application state
+.langgraph_api/
+/data/qdrant_storage/
