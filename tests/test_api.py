@@ -64,6 +64,7 @@ def test_page_and_question(web):
     assert "Review a crowdfunding ad" in web.get("/").text
     health = web.get("/health").json()
     assert health["agent_ready"] and health["corpus_ready"]
+    assert health["trace_mode"] == "off" and not health["tracing_configured"]
     assert web.get("/ready").status_code == 200
     assert health["expected_points"] == health["indexed_points"] == 507
     library = web.get("/sections").json()

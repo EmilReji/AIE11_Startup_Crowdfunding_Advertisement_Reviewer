@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from hashlib import sha256
 from secrets import token_urlsafe
 from threading import Lock
 from time import monotonic
@@ -7,6 +8,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 SESSION_SECONDS = 1800
 HISTORY_LIMIT = 4
+
+
+def checkpoint_id(cookie: str) -> str:
+    """LangGraph thread IDs may appear in trace metadata. Never pass the cookie."""
+    return sha256(cookie.encode()).hexdigest()
 
 
 class SessionSaver(InMemorySaver):
@@ -36,7 +42,7 @@ class Sessions:
             now = monotonic()
             for key, deadline in list(self.expires.items()):
                 if deadline is not None and deadline <= now:
-                    self.saver.delete_thread(key)
+                    self.saver.delete_thread(checkpoint_id(key))
                     del self.expires[key]
 
     def reset(self, key):
@@ -44,7 +50,7 @@ class Sessions:
             if key in self.expires:
                 if self.expires[key] is None:
                     raise SessionBusy
-                self.saver.delete_thread(key)
+                self.saver.delete_thread(checkpoint_id(key))
                 del self.expires[key]
 
     @contextmanager
@@ -66,7 +72,7 @@ class Sessions:
         finally:
             with self.lock:
                 if fresh and not completed:
-                    self.saver.delete_thread(key)
+                    self.saver.delete_thread(checkpoint_id(key))
                     del self.expires[key]
                 else:
                     self.expires[key] = monotonic() + SESSION_SECONDS

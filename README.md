@@ -25,7 +25,22 @@ FastAPI serves the browser and accepts `POST /ask` with a question and optional 
 
 OpenAI receives the review context and embedding queries. Tavily receives only predefined public topics. Four recent reviews supply context within one process. Browser tabs share an HTTP-only session cookie. Use **New conversation** (`DELETE /session`) to clear server memory. Sessions also expire after 30 minutes of inactivity or on restart. Reloading clears the display but can preserve server context. Use redacted examples even when tracing is disabled.
 
-Set `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY` and optionally `LANGSMITH_PROJECT` to export activity, source identifiers, publishers, timing and usage. Match a run using the response's `usage.request_id`. Raw prompts, answers and cookies are excluded from the activity export.
+### LangSmith tracing
+
+Set `LANGSMITH_TRACING=true` and provide `LANGSMITH_API_KEY` to enable tracing. Check `trace_mode` at `/health` and match a review to its LangSmith run using `usage.request_id`.
+
+- `sanitized` (default) exports activity summaries, source identifiers, publishers, timing and usage. Step inputs are intentionally empty.
+- `full` captures prompts, conversation history, model calls, tool inputs, retrieved text and answers. Use synthetic data in a private environment. Clearing the app session does not delete exported traces.
+
+Sanitized traces use `LANGSMITH_PROJECT` (default `reg-cf`). Full traces use `LANGSMITH_FULL_PROJECT` (default `reg-cf-evaluation`). If the names match, the app falls back to sanitized tracing. Full traces replace exception details with a generic failure message. Reviews can still complete if trace export fails.
+
+To run a local evaluation with the API key in `.env`, start the app with the private project selected.
+
+```sh
+LANGSMITH_TRACING=true LANGSMITH_TRACE_MODE=full LANGSMITH_FULL_PROJECT=reg-cf-evaluation uv run python -m app
+```
+
+Set `LANGSMITH_TRACING=false` to turn tracing off. Unrecognized mode values fall back to `sanitized` when tracing is enabled.
 
 ## Local checks
 

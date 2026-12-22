@@ -26,6 +26,8 @@ services:
         sync: false
       - key: LANGSMITH_TRACING
         value: "true"
+      - key: LANGSMITH_TRACE_MODE
+        value: sanitized
       - key: LANGSMITH_API_KEY
         sync: false
       - key: LANGSMITH_PROJECT

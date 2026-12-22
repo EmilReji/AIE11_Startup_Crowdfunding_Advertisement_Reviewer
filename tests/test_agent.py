@@ -7,6 +7,7 @@ import httpx
 import pytest
 from langchain_core.embeddings import Embeddings
 from langchain_openai import ChatOpenAI
+from langsmith.run_trees import RunTree
 from qdrant_client import QdrantClient
 
 from app import agent, config
@@ -70,8 +71,20 @@ def test_missing_index_stays_missing(index):
     assert not embedder.queries
 
 
-@pytest.mark.parametrize("rounds", [1, 2])
-def test_agent_cli_uses_only_search(index, monkeypatch, capsys, rounds):
+@pytest.mark.parametrize(
+    ("rounds", "mode"), [(1, "off"), (2, "sanitized"), (1, "full")]
+)
+def test_agent_cli_uses_only_search(index, monkeypatch, capsys, rounds, mode):
+    posted = []
+    monkeypatch.setattr(RunTree, "post", lambda self, **kwargs: posted.append(self))
+    monkeypatch.setattr(RunTree, "patch", lambda self, **kwargs: None)
+    if mode != "off":
+        monkeypatch.setenv("LANGSMITH_ENDPOINT", "http://127.0.0.1:1")
+        monkeypatch.setenv("LANGSMITH_API_KEY", "fake")
+        monkeypatch.setenv("LANGSMITH_PROJECT", "public-project")
+        monkeypatch.setenv("LANGSMITH_FULL_PROJECT", "test-project")
+        monkeypatch.setenv("LANGSMITH_TRACING", "true")
+        monkeypatch.setenv("LANGSMITH_TRACE_MODE", mode)
     client, embedder, section = index
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     requests = []
@@ -145,13 +158,34 @@ def test_agent_cli_uses_only_search(index, monkeypatch, capsys, rounds):
         chat = ChatOpenAI(
             model="gpt-5.4-mini", api_key="fake", http_client=http, max_retries=0
         )
-        with patch.object(agent, "ChatOpenAI", return_value=chat):
+        with (
+            patch("langsmith.run_trees.get_cached_client"),
+            patch.object(agent, "ChatOpenAI", return_value=chat),
+        ):
             agent.main()
     output = capsys.readouterr().out
     assert "See 17 CFR § 227.204(b)(2)." in output
     assert output.count(section.source_url) == 1
     assert embedder.queries == queries[:rounds]
     assert len(requests) == rounds + 4
+    if mode == "off":
+        assert not posted
+    elif mode == "sanitized":
+        assert len(posted) == 1
+        assert "question" not in posted[0].inputs
+    else:
+        (root,) = [r for r in posted if not r.parent_run_id]
+        assert root.name == "Reg CF review"
+        assert root.inputs["question"] == "What can a notice include?"
+        assert root.outputs["usage"]["request_id"] == str(root.id)
+        assert all(
+            r.trace_id == root.id and r.session_name == "test-project" for r in posted
+        )
+        assert len([r for r in posted if r.run_type == "llm"]) == len(requests)
+        (tool,) = [r for r in posted if r.run_type == "tool"]
+        assert tool.name == "search_regulations"
+        assert tool.inputs["query"] == queries[0]
+        assert tool.outputs
     assert (
         output.index("Plain summary")
         < output.index("See 17 CFR")

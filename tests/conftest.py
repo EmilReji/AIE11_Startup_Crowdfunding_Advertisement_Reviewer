@@ -3,6 +3,8 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def disable_external_tracing(monkeypatch):
+    for name in ("LANGSMITH_TRACE_MODE", "LANGSMITH_PROJECT", "LANGSMITH_FULL_PROJECT"):
+        monkeypatch.delenv(name, raising=False)
     for name in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING"):
         monkeypatch.setenv(name, "false")
     for name in ("LANGSMITH_API_KEY", "LANGCHAIN_API_KEY"):

@@ -13,9 +13,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import config
 from .agent import answer_question, open_agent
 from .limits import ReviewLimits
-from .memory import SESSION_SECONDS, SessionBusy, Sessions
+from .memory import SESSION_SECONDS, SessionBusy, Sessions, checkpoint_id
 from .schemas import AskRequest, AskResponse
-from .tracing import tracing_enabled
+from .tracing import trace_mode
 from .vector_store import CorpusMismatch, CorpusStatus
 
 logger = logging.getLogger(__name__)
@@ -72,11 +72,13 @@ def frontend():
 
 @app.get("/health")
 def health():
+    mode = trace_mode()
     return {
         "status": "ok",
         "reviews_enabled": app.state.limits.enabled,
         "live_search_configured": bool(os.getenv("TAVILY_API_KEY")),
-        "tracing_configured": tracing_enabled(),
+        "tracing_configured": mode != "off",
+        "trace_mode": mode,
         "corpus_ready": app.state.corpus.ready,
         "expected_points": app.state.corpus.expected_points,
         "indexed_points": app.state.corpus.indexed_points,
@@ -135,7 +137,7 @@ def ask(request: AskRequest, http: Request, response: Response) -> AskResponse:
                     409, "Your session ended. Please include the original draft again."
                 )
             with app.state.limits.admit(key, request.k):
-                result = answer_question(request, app.state.agent, key)
+                result = answer_question(request, app.state.agent, checkpoint_id(key))
             response.set_cookie(
                 "review",
                 key,

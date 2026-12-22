@@ -45,14 +45,16 @@ def test_thread_lifecycle(monkeypatch):
     sessions = memory.Sessions(graph.checkpointer)
 
     def submit(key, text):
-        with sessions.acquire(key) as thread:
+        with sessions.acquire(key) as cookie:
+            thread = memory.checkpoint_id(cookie)
+            assert thread != cookie
             response = answer_question(AskRequest(question=text), graph, thread)
             assert not response.sources
             assert (
                 "turn"
                 not in graph.get_state({"configurable": {"thread_id": thread}}).values
             )
-            return thread
+            return cookie
 
     first = submit("untrusted", "my ad")
     assert first != "untrusted"
@@ -67,17 +69,19 @@ def test_thread_lifecycle(monkeypatch):
     for i in range(6):
         submit(first, str(i))
     assert len(seen[-1]) == memory.HISTORY_LIMIT
-    assert (
-        len(list(graph.get_state_history({"configurable": {"thread_id": first}}))) == 1
-    )
+    first_config = {"configurable": {"thread_id": memory.checkpoint_id(first)}}
+    assert len(list(graph.get_state_history(first_config))) == 1
     with sessions.acquire(first):
         with pytest.raises(memory.SessionBusy):
             submit(first, "concurrent")
         with pytest.raises(memory.SessionBusy):
             sessions.reset(first)
     sessions.reset(first)
+    assert not graph.checkpointer.get(first_config)
     assert submit(first, "fresh") != first and not seen[-1]
     monkeypatch.setattr(memory, "monotonic", lambda: float("inf"))
     sessions.expire()
     assert not sessions.expires
-    assert not graph.checkpointer.get({"configurable": {"thread_id": other}})
+    assert not graph.checkpointer.get(
+        {"configurable": {"thread_id": memory.checkpoint_id(other)}}
+    )

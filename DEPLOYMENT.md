@@ -54,6 +54,8 @@ Enter the six prompted settings.
 | `TAVILY_API_KEY` | Tavily search key |
 | `LANGSMITH_API_KEY` | LangSmith tracing key |
 
+Keep `LANGSMITH_TRACE_MODE=sanitized` for public reviews. Full tracing sends user content and conversation history to LangSmith. Use a separate private environment and project for [synthetic evaluations](README.md#langsmith-tracing).
+
 Select **Deploy Blueprint**. The [Blueprint](https://render.com/docs/infrastructure-as-code) sets the runtime, collection, tracing project, build command, start command and health check. Leave `QDRANT_PATH` unset. Render supplies the port and public hostname. For a custom domain, add its exact hostname to `ALLOWED_HOSTS` without a scheme or port. Separate multiple names with commas.
 
 ## 4. Verify and enable reviews
@@ -64,7 +66,7 @@ Open the service's HTTPS address from Render. Check the following before enablin
 | --- | --- |
 | Homepage and source library | The page opens and lists 25 sections. |
 | `/ready` | HTTP 200 when the agent and index have initialized, even while reviews are paused. HTTP 503 if initialization fails. |
-| `/health` | `agent_ready` and `corpus_ready` are true. Both point counts are 507. Live search and tracing are configured. `reviews_enabled` is false. |
+| `/health` | `agent_ready` and `corpus_ready` are true. Both point counts are 507. Live search is configured and `trace_mode` is `sanitized`. `reviews_enabled` is false. |
 | Send a question | The app displays “Reviews are paused.” |
 
 If startup fails, check the Render logs, database endpoint, read permissions, collection name and embedding model. Restart after correcting the configuration. A successful health check does not test model or search credentials.

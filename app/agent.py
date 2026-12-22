@@ -9,7 +9,6 @@ import httpx
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
-from langsmith import tracing_context
 
 from .config import AGENT_MODEL
 from .embeddings import create_embeddings
@@ -19,7 +18,7 @@ from .orchestrator import assemble, clarify, remember, route_request
 from .retrieval import create_search_tool
 from .schemas import AskRequest, AskResponse, Usage
 from .state import ReviewState, Turn
-from .tracing import export_trace
+from .tracing import trace_review
 from .vector_store import CorpusStatus, connect_qdrant
 from .web_search import create_web_tool
 
@@ -68,34 +67,30 @@ def answer_question(request: AskRequest, graph, thread_id=None) -> AskResponse:
     turn = Turn(request)
     tokens = UsageMetadataCallbackHandler()
     usage = Usage()
-    error = None
-    try:
-        with tracing_context(enabled=False):
+    thread_id = thread_id or str(uuid4())
+    with trace_review(turn, usage, thread_id):
+        try:
             graph.invoke(
                 {"turn": turn},
                 config={
-                    "configurable": {"thread_id": thread_id or str(uuid4())},
+                    "configurable": {"thread_id": thread_id},
                     "callbacks": [tokens],
                 },
                 durability="exit",
             )
-        if turn.response.outcome == "review":
-            turn.record("memory", "Saved this review for follow-ups")
-    except Exception as exc:
-        error = type(exc).__name__
-        raise
-    finally:
-        usage.latency_ms = turn.elapsed_ms()
-        for counts in tokens.usage_metadata.values():
-            usage.input_tokens += counts["input_tokens"]
-            usage.output_tokens += counts["output_tokens"]
-        usage.local_searches = sum(
-            name == "search_regulations" for name, _ in turn.searches
-        )
-        usage.web_searches = len(turn.searches) - usage.local_searches
-        export_trace(turn, usage, error)
-    turn.response.trace = turn.trace
-    turn.response.usage = usage
+            if turn.response.outcome == "review":
+                turn.record("memory", "Saved this review for follow-ups")
+        finally:
+            usage.latency_ms = turn.elapsed_ms()
+            for counts in tokens.usage_metadata.values():
+                usage.input_tokens += counts["input_tokens"]
+                usage.output_tokens += counts["output_tokens"]
+            usage.local_searches = sum(
+                name == "search_regulations" for name, _ in turn.searches
+            )
+            usage.web_searches = len(turn.searches) - usage.local_searches
+        turn.response.trace = turn.trace
+        turn.response.usage = usage
     return turn.response
 
 
