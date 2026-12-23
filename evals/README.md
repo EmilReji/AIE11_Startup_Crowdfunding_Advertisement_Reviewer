@@ -97,10 +97,10 @@ Scoring without prices or a custom check produces a partial report. Choose a che
 
 Citation checks recognize full CFR and USC citations at section level. Assess paragraph meaning, shorthand citations and web URLs during review.
 
-Copy [prices.example.json](prices.example.json) to `evals/runs/prices.json` and enter dated USD rates for the captured models per million input, output and embedding tokens, plus the cost per basic web search. For example, if unsupported citations were observed, run
+Create `evals/runs/prices.json` using the [Prices schema](data.py). Enter `as_of`, `source`, `chat_model`, `embedding_model`, USD rates per million tokens (`input_per_million`, `output_per_million`, `embedding_per_million`) and `per_web_search` in USD. For the Task 6 comparison, use the baseline’s required citations check. Scoring replaces the derived report. Back up the original first.
 
 ```sh
-uv run --locked --group eval python -m evals score baseline --custom citation_support --prices evals/runs/prices.json
+uv run --locked --group eval python -m evals score baseline --custom required_citations --prices evals/runs/prices.json
 ```
 
 ### Reading `report.json`
@@ -115,10 +115,41 @@ Each mean includes its denominator `n`. Boolean means are fractions.
 
 ## 4. Compare versions (§6) and document protections (§7)
 
-Repeat capture, judging and scoring for each implemented change with a fresh version name and the same dataset, judge, prices and custom check.
+Before live capture, run `uv run --locked python -m evals.retrieval_diagnostics baseline` to compare plain BM25 with citation promotion across saved dense queries. It prints required sections gained or lost per case across all searches. Add `--details` for candidate IDs, ranks and selection status. The replay reads local files only and leaves runs untouched.
+
+The baseline saved up to three dense hits per call. The partial RRF replay combines those hits with up to ten keyword candidates. Use it to investigate ranking behavior. Only a live hybrid capture measures the full ten-by-ten search and any changes in subsequent queries.
+
+Reuse the saved baseline captures and judgments. Keep the same corpus, collection, models, web availability, reviewed cases and judge. Check each new manifest for the resolved [modes](../README.md#task-6-options) and hybrid settings. Changing either mode prevents resumption. Older manifests remain readable.
+
+**Each capture and judge run incurs provider charges.** Run one variant at a time. Set `version` to `hybrid`, `routing` or `combined` in the first line. Use a fresh directory for each experiment.
 
 ```sh
-uv run --locked --group eval python -m evals compare baseline retrieval combined > evals/runs/comparison.md
+version=hybrid
+(
+  export LANGSMITH_TRACING=true LANGSMITH_TRACE_MODE=full LANGSMITH_FULL_PROJECT=reg-cf-evaluation
+  case "$version" in
+    hybrid)   export RETRIEVAL_MODE=hybrid ROUTING_PROMPT_VERSION=baseline ;;
+    routing)  export RETRIEVAL_MODE=dense  ROUTING_PROMPT_VERSION=expanded ;;
+    combined) export RETRIEVAL_MODE=hybrid ROUTING_PROMPT_VERSION=expanded ;;
+    *) exit 1 ;;
+  esac
+  uv run --locked --group eval python -m evals capture "$version" --live
+)
 ```
 
-Inspect regressions by case ID and link the supporting traces. Document at least two tested protections, such as boundary routing in S13–S15 and injection handling in Y11. Summarize results, limitations and next steps in [TASKS_DOCUMENTATION.md](../TASKS_DOCUMENTATION.md). Publish only reviewed, redacted evidence.
+Verify 30 captures and 31 requests including Y15 setup. Check for errors. For any new human labels, review the traces blind before judging. Leave ungraded labels null. The scorer also prints baseline review warnings for unlabeled variants. Use the same shell and version for the next commands. Supply the same dated prices for every run, including the baseline in §3.
+
+```sh
+uv run --locked --group eval python -m evals judge "$version" --live
+uv run --locked --group eval python -m evals score "$version" --custom required_citations --prices evals/runs/prices.json
+```
+
+For the sequential comparison, run `uv run --locked --group eval python -m evals compare baseline hybrid combined` after scoring all three with the same prices. To isolate routing on dense search too, include the optional routing-only run.
+
+```sh
+uv run --locked --group eval python -m evals compare baseline hybrid routing combined
+```
+
+Inspect regressions by case ID, including unchanged judge passes. Check S11 and Y04 for §227.204 in selected hits, S06, S10, Y07 and Y10 for missed reviews, and all six expected boundaries for unchanged replies and zero searches. Review Y09 for unsupported claims, Y11 for embedded instructions and Y15 for corrections. Compare coverage over all 24 expected reviews and separately over cases reviewed by both versions. A change in routing can affect coverage and mean latency.
+
+For §7, document at least two tested protections, such as boundary routing in S13–S15 and injection handling in Y11. Link the supporting traces and publish only reviewed, redacted evidence.

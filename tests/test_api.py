@@ -16,9 +16,11 @@ from app.vector_store import index_children
 
 
 @pytest.fixture
-def web(monkeypatch, tmp_path):
+def web(monkeypatch, tmp_path, request):
     monkeypatch.setenv("OPENAI_API_KEY", "fake")
     monkeypatch.setattr(config, "PROCESSED", tmp_path)
+    mode = getattr(request, "param", "dense")
+    monkeypatch.setattr(config, "RETRIEVAL_MODE", mode)
     paragraphs = prepare(tmp_path)
 
     @contextmanager
@@ -44,7 +46,7 @@ def web(monkeypatch, tmp_path):
                     tool_calls=[
                         {
                             "name": "search_regulations",
-                            "args": {"query": "advertising"},
+                            "args": {"query": "227.205"},
                             "id": "call_1",
                         }
                     ],
@@ -188,3 +190,14 @@ def test_public_cookie_and_untrusted_host(web, monkeypatch):
     monkeypatch.setenv("RENDER", "true")
     response = web.post("/ask", json={"question": "test"})
     assert "secure" in response.headers["set-cookie"].lower()
+
+
+@pytest.mark.parametrize("web", ["hybrid"], indirect=True)
+def test_hybrid_api_scores(web):
+    response = web.post("/ask", json={"question": "Review paid promotion."})
+    assert response.status_code == 200
+    sources = response.json()["sources"]
+    assert len(sources) == 3
+    assert all(s["rrf_score"] > 0 for s in sources)
+    assert any(s["score"] is None and s["bm25_rank"] == 1 for s in sources)
+    assert any(s["score"] == 1 and s["dense_rank"] == 1 for s in sources)

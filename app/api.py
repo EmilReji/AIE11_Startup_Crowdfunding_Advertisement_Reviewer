@@ -175,9 +175,7 @@ def ask(request: AskRequest, http: Request, response: Response) -> AskResponse:
             return result
     except (HTTPException, SessionBusy):
         raise
-    except (
-        Exception
-    ) as exc:  # noqa: BLE001 - avoid sending provider errors to the browser
+    except Exception as exc:  # noqa: BLE001 - avoid sending provider errors to the browser
         logger.warning("Question failed (%s)", type(exc).__name__)
         raise HTTPException(
             502, "Could not answer. Check OpenAI access and Qdrant connectivity."

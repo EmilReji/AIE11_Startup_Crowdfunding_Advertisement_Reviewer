@@ -25,6 +25,17 @@ FastAPI serves the browser and accepts `POST /ask` with a question and optional 
 
 OpenAI receives the review context and embedding queries. Tavily receives only predefined public topics. Four recent reviews supply context within one process. Browser tabs share an HTTP-only session cookie. Use **New conversation** (`DELETE /session`) to clear server memory. Sessions also expire after 30 minutes of inactivity or on restart. Reloading clears the display but can preserve server context. Use redacted examples even when tracing is disabled.
 
+### Task 6 options
+
+Set these independently in the shell or root `.env` and restart. Unknown values stop startup.
+
+- `RETRIEVAL_MODE=dense` (default) uses Qdrant alone. `hybrid` also searches citations, headings and text with [BM25](app/hybrid_retrieval.py) to help find exact identifiers missed by dense search. Each local call combines up to ten paragraphs per list using reciprocal rank fusion, then expands only the top `k` matches. The local index builds once per search tool from the same corpus. No reindexing is needed.
+- `ROUTING_PROMPT_VERSION=baseline` (default) uses the original intake instructions. `expanded` asks the [orchestrator](app/orchestrator.py) to review relevant questions without draft copy and preserve missing facts, including unknown jurisdiction.
+
+The keyword list promotes the highest-scoring paragraph from each explicitly named section, preserving BM25 order among promoted hits. Supported shorthand includes `Rule 204` and `Rule 241`. The remaining paragraphs keep their BM25 order.
+
+Try both locally with `RETRIEVAL_MODE=hybrid ROUTING_PROMPT_VERSION=expanded uv run python -m app`. In hybrid responses, `score` is dense similarity or null for keyword-only hits. `dense_rank` and `bm25_rank` are one-based when present, with `bm25_rank` measured after promotion. Each list contributes `1 / (60 + rank)` to `rrf_score`. The similarity target applies only to observed dense scores.
+
 ### LangSmith tracing
 
 Set `LANGSMITH_TRACING=true` and provide `LANGSMITH_API_KEY` to enable tracing. Check `trace_mode` at `/health` and match a review to its LangSmith run using `usage.request_id`.

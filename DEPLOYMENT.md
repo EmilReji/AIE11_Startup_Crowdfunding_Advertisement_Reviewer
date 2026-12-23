@@ -93,3 +93,9 @@ Adjust these positive integers in Render's **Environment** tab. One review can m
 For a daily quota that survives restarts, optionally set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` using a dedicated [Upstash Redis REST endpoint](https://upstash.com/docs/redis/features/restapi) and write-capable token. Only the daily request count is stored there. If the configured counter is unavailable, reviews return HTTP 503 before inference.
 
 Automatic code deploys are disabled. To release a new commit, select **Manual Deploy → Deploy latest commit**. If the corpus changes, update the index and ensure the Blueprint points to the matching collection. Repeat the readiness and browser checks after deployment.
+
+### Task 6 rollout and rollback
+
+The Blueprint keeps the dense search and baseline intake defaults. After evaluating a version, set its [two options](README.md#task-6-options) in Render and restart. Hybrid mode rebuilds BM25 in memory per process using the tracked corpus. Keep the same validated Qdrant collection and sanitized tracing. Repeat the readiness and browser checks, including keyword-only results with no similarity score. Check memory, startup time and review latency.
+
+To restore the control, set `RETRIEVAL_MODE=dense` and `ROUTING_PROMPT_VERSION=baseline` and restart. If startup still fails, restore the previous working release.

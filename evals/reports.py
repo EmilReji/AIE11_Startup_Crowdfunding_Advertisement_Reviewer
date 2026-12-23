@@ -14,6 +14,18 @@ def block(value):
     )
 
 
+def passage_label(hit):
+    labels = [hit["citation"]]
+    if hit.get("score") is not None:
+        labels.append(f"{hit['score']:.4f}")
+    if hit.get("rrf_score") is not None:
+        labels.append(f"RRF {hit['rrf_score']:.6f}")
+        for field, name in (("dense_rank", "dense"), ("bm25_rank", "BM25")):
+            if hit.get(field) is not None:
+                labels.append(f"{name} #{hit[field]}")
+    return " · ".join(labels)
+
+
 def case_report(directory, case, links):
     data = read(directory / "traces" / f"{case.id}.json")
     parts = [
@@ -68,11 +80,7 @@ def case_report(directory, case, links):
             )
             for hit in call.get("hits", []):
                 if "chunk_id" in hit:
-                    parts.append(
-                        block(
-                            f"{hit['citation']} · {hit['score']:.4f}\n{hit['preview']}"
-                        )
-                    )
+                    parts.append(block(f"{passage_label(hit)}\n{hit['preview']}"))
                 else:
                     parts.append(
                         block(f"{hit['publisher']} · {hit['url']}\n{hit['excerpt']}")

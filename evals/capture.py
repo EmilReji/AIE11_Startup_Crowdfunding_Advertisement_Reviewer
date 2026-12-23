@@ -9,6 +9,7 @@ from langchain_core.messages import ToolMessage
 
 from app import config
 from app.agent import answer_question, open_agent
+from app.hybrid_retrieval import CANDIDATE_DEPTH, RRF_K, TOKENIZER_VERSION
 from app.schemas import AskRequest, Usage
 from app.tracing import full_project, trace_mode
 
@@ -123,6 +124,17 @@ def capture(directory, cases, corpus):
             "dataset": digest(frozen),
             "corpus": digest(corpus),
             "k": 3,
+            "retrieval_mode": config.RETRIEVAL_MODE,
+            "routing_prompt_version": config.ROUTING_PROMPT_VERSION,
+            "hybrid": {
+                "dense_depth": CANDIDATE_DEPTH,
+                "bm25_depth": CANDIDATE_DEPTH,
+                "rrf_k": RRF_K,
+                "tokenizer_version": TOKENIZER_VERSION,
+                "citation_boost": "best_paragraph_per_named_section",
+            }
+            if config.RETRIEVAL_MODE == "hybrid"
+            else None,
             "chat_model": config.AGENT_MODEL,
             "embedding_model": config.MODEL,
             "web": bool(os.getenv("TAVILY_API_KEY")),

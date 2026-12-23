@@ -19,6 +19,17 @@ QDRANT_API_KEY = os.getenv("QDRANT_API_KEY") or None
 DEFAULT_QDRANT_URL = "http://127.0.0.1:6333"
 
 
+def _choice(name: str, default: str, alternative: str) -> str:
+    value = os.getenv(name, default)
+    if value not in (default, alternative):
+        raise ValueError(f"{name} must be {default} or {alternative}")
+    return value
+
+
+RETRIEVAL_MODE = _choice("RETRIEVAL_MODE", "dense", "hybrid")
+ROUTING_PROMPT_VERSION = _choice("ROUTING_PROMPT_VERSION", "baseline", "expanded")
+
+
 def hosted() -> bool:
     return os.getenv("RENDER") == "true" or bool(os.getenv("RENDER_EXTERNAL_HOSTNAME"))
 

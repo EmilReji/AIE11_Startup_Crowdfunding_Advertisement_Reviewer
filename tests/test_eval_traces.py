@@ -194,3 +194,46 @@ def test_resume_keeps_initial_dirty_flag(monkeypatch, tmp_path, case, dirty):
     monkeypatch.setattr(capture, "revision", lambda: {"commit": "def", "dirty": dirty})
     with pytest.raises(ValueError, match="Configuration changed"):
         capture.capture(tmp_path, [case], {})
+
+
+@pytest.mark.parametrize("mode", ["dense", "hybrid"])
+@pytest.mark.parametrize("prompt", ["baseline", "expanded"])
+def test_experiment_manifest(monkeypatch, tmp_path, mode, prompt):
+    monkeypatch.setattr(capture, "trace_mode", lambda: "full")
+    monkeypatch.setattr(capture.config, "RETRIEVAL_MODE", mode)
+    monkeypatch.setattr(capture.config, "ROUTING_PROMPT_VERSION", prompt)
+    capture.capture(tmp_path, [], {})
+    manifest = read(tmp_path / "manifest.json")
+    assert manifest["retrieval_mode"] == mode
+    assert manifest["routing_prompt_version"] == prompt
+    assert manifest["k"] == 3
+    if mode == "hybrid":
+        assert manifest["hybrid"] == {
+            "dense_depth": 10,
+            "bm25_depth": 10,
+            "rrf_k": 60,
+            "tokenizer_version": 2,
+            "citation_boost": "best_paragraph_per_named_section",
+        }
+    else:
+        assert manifest["hybrid"] is None
+    for field, value in [
+        ("RETRIEVAL_MODE", "hybrid" if mode == "dense" else "dense"),
+        ("ROUTING_PROMPT_VERSION", "expanded" if prompt == "baseline" else "baseline"),
+    ]:
+        with monkeypatch.context() as patcher:
+            patcher.setattr(capture.config, field, value)
+            with pytest.raises(ValueError, match="Configuration changed"):
+                capture.capture(tmp_path, [], {})
+
+
+def test_score_labels():
+    from evals.reports import passage_label
+
+    assert passage_label({"citation": "A", "score": 0.75}) == "A · 0.7500"
+    assert (
+        passage_label(
+            {"citation": "B", "score": None, "bm25_rank": 1, "rrf_score": 1 / 61}
+        )
+        == "B · RRF 0.016393 · BM25 #1"
+    )

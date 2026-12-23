@@ -17,7 +17,10 @@ class Source(BaseModel):
     section: str
     heading: str
     url: str
-    score: float
+    score: float | None
+    rrf_score: float | None = None
+    dense_rank: int | None = Field(default=None, ge=1)
+    bm25_rank: int | None = Field(default=None, ge=1)
     preview: str
 
 

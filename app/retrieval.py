@@ -7,10 +7,17 @@ from pydantic import TypeAdapter
 from qdrant_client import QdrantClient
 
 from . import config
+from .hybrid_retrieval import CANDIDATE_DEPTH, KeywordIndex, RankedHit, fuse
 from .ingestion.chunking import chunk_sections
 from .models import LegalSection
 from .schemas import Source
-from .vector_store import CorpusStatus, validate_collection, validate_corpus
+from .vector_store import (
+    CorpusStatus,
+    point_id,
+    point_payload,
+    validate_collection,
+    validate_corpus,
+)
 
 
 def create_search_tool(
@@ -41,6 +48,9 @@ def create_search_tool(
     vectors = validate_collection(client, collection, model)
     validate_corpus(client, collection, chunks, status=status)
 
+    by_id = {chunk.id: chunk for chunk in chunks}
+    index = KeywordIndex(chunks) if config.RETRIEVAL_MODE == "hybrid" else None
+
     @tool(response_format="content_and_artifact")
     def search_regulations(
         query: str, config: RunnableConfig
@@ -51,37 +61,57 @@ def create_search_tool(
         vector = embedder.embed_query(query)
         if len(vector) != vectors.size:
             raise ValueError(f"Query dimension does not match {collection}")
+        settings = config.get("configurable", {})
+        k = settings.get("k", 3)
+        depth = max(k, CANDIDATE_DEPTH) if index is not None else k
         hits = client.query_points(
             collection,
             query=vector,
-            limit=config.get("configurable", {}).get("k", 3),
+            limit=depth,
             with_payload=True,
             with_vectors=False,
         ).points
+        scores = {}
+        for hit in hits:
+            meta = (hit.payload or {}).get("metadata") or {}
+            chunk = by_id.get(meta.get("chunk_id"))
+            if (
+                chunk is None
+                or hit.id != point_id(chunk.id)
+                or hit.payload != point_payload(chunk)
+            ):
+                raise ValueError(f"Point {hit.id} does not match {sections_path}")
+            scores.setdefault(chunk.id, hit.score)
+
+        if index is None:
+            selected = [RankedHit(key) for key in scores]
+        else:
+            selected = fuse(list(scores), index.search(query, depth), k)
+
         matches = []
         sources = []
         sections = {}
-        for hit in hits:
-            payload = hit.payload or {}
-            meta = payload.get("metadata", {})
-            parent = parents.get(meta.get("parent_id"))
-            text = payload.get("page_content")
-            if not parent or not text or text not in parent.text:
-                raise ValueError(f"Point {hit.id} does not match {sections_path}")
-            matches.append(f"{meta['citation']} — {text}")
+        for result in selected:
+            chunk = by_id[result.chunk_id]
+            parent = parents[chunk.parent_id]
+            text = chunk.text
+            matches.append(f"{chunk.citation} — {text}")
             citation = parent.citation
             sources.append(
                 Source(
-                    chunk_id=meta["chunk_id"],
-                    citation=meta["citation"],
+                    chunk_id=chunk.id,
+                    citation=chunk.citation,
                     section=citation,
                     heading=parent.heading,
                     url=parent.source_url,
-                    score=hit.score,
+                    score=scores.get(chunk.id),
+                    rrf_score=result.rrf_score,
+                    dense_rank=result.dense_rank,
+                    bm25_rank=result.bm25_rank,
                     preview=text[:320] + ("…" if len(text) > 320 else ""),
                 )
             )
-            if citation in config.get("configurable", {}).get("seen_sections", []):
+            if citation in settings.get("seen_sections", []):
                 continue
             sections[citation] = f"{citation} — {parent.heading}\n{parent.text}"
 

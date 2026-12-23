@@ -213,8 +213,11 @@
     for (const source of data.sources) {
       const box = element('div', '', 'source');
       box.append(sourceLink(source.citation + ' · ' + source.heading, source.url),
-                 element('p', source.preview),
-                 element('small', 'Search similarity score · ' + source.score.toFixed(3)));
+                 element('p', source.preview));
+      const scores = [];
+      if (source.score != null) scores.push('Search similarity score · ' + source.score.toFixed(3));
+      if (source.rrf_score != null) scores.push('Rank fusion (RRF) · ' + source.rrf_score.toFixed(6));
+      if (scores.length) box.append(element('small', scores.join(' · ')));
       article.append(box);
     }
     if (data.web_sources.length) article.append(element('h3', 'Web excerpts · Check authorship and date'));

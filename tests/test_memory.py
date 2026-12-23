@@ -15,7 +15,7 @@ def test_thread_lifecycle(monkeypatch):
     model = Mock()
 
     def respond(messages):
-        if "Route a founder" in messages[0].content:
+        if model.with_structured_output.call_args.args[0] is Intake:
             data = json.loads(messages[1].content)
             if data["request"] == "fail":
                 raise RuntimeError("sensitive error")

@@ -201,7 +201,9 @@ function evidence(r,c) {
   for (const [i,call] of (c.calls ?? []).entries()) {
     content.append(el("h3", (i+1)+". "+call.name),fields(call.args));
     for (const hit of call.hits ?? []) {
-      content.append(fold([hit.citation ?? hit.chunk_id,hit.heading,hit.score?.toFixed(3)].filter(Boolean).join(" · "),fields(hit)));
+      const labels = [hit.citation ?? hit.chunk_id, hit.heading, hit.score?.toFixed(3)];
+      if (hit.rrf_score != null) labels.push("RRF " + hit.rrf_score.toFixed(6));
+      content.append(fold(labels.filter(Boolean).join(" · "),fields(hit)));
     }
     content.append(fold("Full tool result",el("p",call.result)));
   }
