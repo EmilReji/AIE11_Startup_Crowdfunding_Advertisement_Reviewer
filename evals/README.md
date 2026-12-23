@@ -10,6 +10,12 @@ The [reviewed dataset](cases.jsonl) contains **30 cases**. Start with validation
 
 Y15 includes a setup request. The default batch therefore makes 31 application requests and scores 30 answers.
 
+## Browse saved results
+
+Run `uv run --no-sync python -m evals.viewer` from the repository root after setup. Open [the local viewer](http://127.0.0.1:8010/) and select a run. Refresh after saving new artifacts. The viewer reads private files under `evals/runs/` without starting the application, calling providers or updating labels. Keep it on localhost.
+
+Search by case ID or text. Use **Response** for the reference and captured answer, **Evidence** for ranked hits and tool results, and **Trace** for setup and target spans. Opening a trace does not mark it read. After blind review, open **Scores** for saved labels and judgments or **Run details & metrics** for the scored report.
+
 ## 1. Setup and validation (§5.1)
 
 Follow the [application setup](../README.md#run-locally) for OpenAI, Tavily and Qdrant. Capture runs the graph directly. Stop any other process using the same embedded Qdrant directory.

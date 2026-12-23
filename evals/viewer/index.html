@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluation explorer · Reg CF</title>
+<link rel="stylesheet" href="/assets/viewer.css">
+<script defer src="/assets/viewer.js"></script>
+</head>
+<body>
+<header><div class="wrap row">
+<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#5545d9"/><path stroke="white" stroke-width="3.5" stroke-linecap="round" d="M9 23v-6m8 6V10m8 13V14"/></svg>
+<strong>Reg CF</strong><span class="divider">Evaluation explorer</span>
+<span class="push muted" id="lock">▣ &nbsp; Read only</span>
+<label>Run <select id="runs"></select></label>
+</div></header>
+<main class="wrap">
+<p id="message" role="status">Loading saved runs…</p>
+<div id="workspace" hidden>
+<div id="stats"></div>
+<details id="summary"><summary>Run details &amp; metrics</summary><div id="metrics"></div></details>
+<div id="panels">
+<aside>
+<div class="tools">
+<div class="row"><h2>Cases</h2><span id="count"></span><select class="push" id="filter" aria-label="Filter cases"></select></div>
+<input type="search" placeholder="Search ID, question or answer…" aria-label="Search cases" id="search">
+</div>
+<div id="list"></div>
+</aside>
+<article>
+<div id="heading" class="row"></div>
+<nav aria-label="Case details"></nav>
+<div id="content" tabindex="0"></div>
+</article>
+</div>
+</div>
+</main>
+</body></html>
